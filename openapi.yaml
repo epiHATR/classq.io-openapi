@@ -13863,8 +13863,231 @@ paths:
       - Admin
       summary: Upload a database import archive
       description: 'Handler: `admin.UploadDatabaseImport`. Requires `application.settings`, `setup_admin`
-        in addition to a valid JWT. Field file. Long timeout, up to 5 minutes.'
+        in addition to a valid JWT. Multipart field `file`: encrypted backup (`.enc`, mongodb.archive.json.gz.enc) or legacy `.zip`. Optional field `backup_key`: base64 PII_ENCRYPTION_KEY of the environment that made an `.enc` backup; 400 `code: backup_key_mismatch` when neither key matches. Long timeout, up to 5 minutes.'
       operationId: postApiAdminDatabaseImportUpload
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+      - setup_admin
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MultipartFile'
+  /api/admin/backups/snapshots:
+    get:
+      tags:
+      - Admin
+      summary: List backups in the backup bucket
+      description: 'Handler: `admin.ListBackupSnapshots`. Requires `application.settings`, `setup_admin` in addition to a valid JWT. Returns `{snapshots: [{id, created_at, has_database, database_size_bytes, has_blobs}]}`, newest first. Folders are `{yyyymmdd-hhmmss}/database/mongodb.archive.json.gz.enc` (encrypted with PII_ENCRYPTION_KEY) and `{yyyymmdd-hhmmss}/blobs/<key>`.'
+      operationId: getApiAdminBackupsSnapshots
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+      - setup_admin
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MultipartFile'
+  /api/admin/database/import/from-backup:
+    post:
+      tags:
+      - Admin
+      summary: Open a backup's database archive for restore
+      description: 'Handler: `admin.ImportDatabaseFromSnapshot`. Requires `application.settings`, `setup_admin` in addition to a valid JWT. Decrypts `{snapshot_id}/database/mongodb.archive.json.gz.enc` and returns `{import}` awaiting collection selection (same as upload). `import.pii_key_known` is true when the backup used this server''''s key, so confirm needs no source key. 400 `code: backup_key_mismatch` when made with another key; 404 when the snapshot has no database archive. Long timeout, up to 15 minutes.'
+      operationId: postApiAdminDatabaseImportFromBackup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - snapshot_id
+              properties:
+                snapshot_id:
+                  type: string
+                  pattern: '^\d{8}-\d{6}$'
+                  description: Backup folder name in the backup bucket (UTC yyyymmdd-hhmmss).
+                  example: 20261215-093000
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+      - setup_admin
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MultipartFile'
+  /api/admin/storage/import/from-backup:
+    post:
+      tags:
+      - Admin
+      summary: Restore storage files from a backup
+      description: 'Handler: `admin.ImportStorageFromSnapshot`. Requires `application.settings`, `setup_admin` in addition to a valid JWT. Copies `{snapshot_id}/blobs/*` back into the site bucket (overwrites matching keys). Returns 202 `{job_id}` (job type storage.import) or 200 `{imported, skipped, errors}` without a jobs worker.'
+      operationId: postApiAdminStorageImportFromBackup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - snapshot_id
+              properties:
+                snapshot_id:
+                  type: string
+                  pattern: '^\d{8}-\d{6}$'
+                  description: Backup folder name in the backup bucket (UTC yyyymmdd-hhmmss).
+                  example: 20261215-093000
       responses:
         '200':
           description: Success
