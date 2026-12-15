@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.11
+  version: 1.1.12
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -15895,6 +15895,13 @@ components:
           type: string
         footer_copyright:
           $ref: '#/components/schemas/BilingualText'
+        show_site_version:
+          type: boolean
+          description: Whether the footer shows the release version.
+        site_version:
+          type: string
+          description: Release version (e.g. 1.1.11). Only present when show_site_version is true.
+          example: 1.1.11
         login_page:
           $ref: '#/components/schemas/AuthPageCopy'
         register_page:
@@ -16846,6 +16853,9 @@ components:
           type: string
         footer_copyright:
           $ref: '#/components/schemas/BilingualText'
+        show_site_version:
+          type: boolean
+          description: Show the release version in the footer, before the copyright text. Default false.
         login_page:
           $ref: '#/components/schemas/AuthPageCopy'
         register_page:
