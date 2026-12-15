@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.9
+  version: 1.1.11
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -1184,7 +1184,7 @@ paths:
       tags:
       - Admin
       summary: Download a database backup with an emailed token
-      description: 'Handler: `admin.DownloadBackup`. No session. Token is single-purpose and expires.'
+      description: 'Handler: `admin.DownloadBackup`. No session. Token is single-purpose and expires. The archive is streamed from the private backup bucket (`S3_BACKUP_BUCKET`); emailed backup links always point here, never at a CDN object URL.'
       operationId: getApiAdminBackupsByBackupIDDownload
       parameters:
       - name: backupID
@@ -1249,7 +1249,7 @@ paths:
       tags:
       - Admin
       summary: Download a storage backup with an emailed token
-      description: 'Handler: `admin.DownloadStorageBackup`. No session. Token is single-purpose and expires.'
+      description: 'Handler: `admin.DownloadStorageBackup`. No session. Token is single-purpose and expires. The archive is streamed from the private backup bucket (`S3_BACKUP_BUCKET`); emailed backup links always point here, never at a CDN object URL.'
       operationId: getApiAdminStorageBackupsByBackupIDDownload
       parameters:
       - name: backupID
