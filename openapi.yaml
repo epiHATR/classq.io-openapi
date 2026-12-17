@@ -6147,7 +6147,8 @@ paths:
       tags:
       - Mailbox
       summary: My inbox
-      description: 'Handler: `contact.ListUserInbox`.'
+      description: 'Handler: `contact.ListUserInbox`. `trash_enabled` is false when deleting is permanent
+        on this site.'
       operationId: getApiMeInbox
       parameters:
       - $ref: '#/components/parameters/folder'
@@ -6158,6 +6159,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+      - Mailbox
+      summary: Delete all messages in my inbox
+      description: 'Handler: `contact.ClearMyInbox`. Affects only the caller''s mailbox: the sender, the
+        recipient and other administrators keep their copy. `mode` is `soft` when the messages went to the
+        trash and `hard` when they are gone for good.'
+      operationId: deleteApiMeInbox
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: integer
+                  mode:
+                    type: string
+                    enum:
+                    - soft
+                    - hard
         '400':
           description: Bad request
           content:
@@ -6324,7 +6390,8 @@ paths:
       tags:
       - Mailbox
       summary: Move an inbox message to trash
-      description: 'Handler: `contact.TrashMine`.'
+      description: 'Handler: `contact.TrashMine`. Affects only the caller''s mailbox: the sender, the
+        recipient and other administrators keep their copy. Permanent when soft delete is off.'
       operationId: deleteApiMeInboxByMessageID
       parameters:
       - name: messageID
@@ -6577,7 +6644,8 @@ paths:
       tags:
       - Mailbox
       summary: My mailbox trash
-      description: 'Handler: `contact.ListTrash`.'
+      description: 'Handler: `contact.ListTrash`. `include_admin` is ignored unless the caller is an
+        administrator.'
       operationId: getApiMeMailboxTrash
       parameters:
       - $ref: '#/components/parameters/page'
@@ -6635,7 +6703,8 @@ paths:
       tags:
       - Mailbox
       summary: Empty my mailbox trash
-      description: 'Handler: `contact.EmptyTrash`.'
+      description: 'Handler: `contact.EmptyTrash`. `include_admin` is ignored unless the caller is an
+        administrator.'
       operationId: deleteApiMeMailboxTrash
       responses:
         '200':
@@ -14899,7 +14968,9 @@ paths:
       tags:
       - Admin
       summary: Admin mailbox inbox
-      description: 'Handler: `contact.List`. Requires `application.settings` in addition to a valid JWT.'
+      description: 'Handler: `contact.List`. Requires `application.settings` in addition to a valid JWT.
+        `trash_enabled` is false when deleting is permanent on this site. Contact-form messages this
+        administrator deleted are left out; other administrators still get them.'
       operationId: getApiAdminInbox
       parameters:
       - $ref: '#/components/parameters/folder'
@@ -14910,6 +14981,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+    delete:
+      tags:
+      - Admin
+      summary: Delete all messages in the administrator's own inbox
+      description: 'Handler: `contact.ClearInbox`. Requires `application.settings` in addition to a valid
+        JWT. Affects only the caller''s mailbox: the sender, the recipient and other administrators keep
+        their copy. `mode` is `soft` when the messages went to the trash and `hard` when they are gone for
+        good.'
+      operationId: deleteApiAdminInbox
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: integer
+                  mode:
+                    type: string
+                    enum:
+                    - soft
+                    - hard
         '400':
           description: Bad request
           content:
@@ -15084,8 +15223,9 @@ paths:
       tags:
       - Admin
       summary: Trash an admin inbox message
-      description: 'Handler: `contact.Delete`. Requires `application.settings` in addition to a valid
-        JWT.'
+      description: 'Handler: `contact.Delete`. Requires `application.settings` in addition to a valid JWT.
+        Affects only the caller''s mailbox: the sender, the recipient and other administrators keep their
+        copy. Permanent when soft delete is off.'
       operationId: deleteApiAdminInboxByMessageID
       parameters:
       - name: messageID
@@ -15216,8 +15356,9 @@ paths:
       tags:
       - Admin
       summary: Permanently delete an admin inbox message
-      description: 'Handler: `contact.PermanentDelete`. Requires `application.settings` in addition to
-        a valid JWT.'
+      description: 'Handler: `contact.PermanentDelete`. Requires `application.settings` in addition to a
+        valid JWT. Affects only the caller''s mailbox: the sender, the recipient and other administrators
+        keep their copy.'
       operationId: deleteApiAdminInboxByMessageIDPermanent
       parameters:
       - name: messageID
