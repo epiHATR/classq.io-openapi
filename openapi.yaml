@@ -11551,6 +11551,30 @@ paths:
       - $ref: '#/components/parameters/pageSize'
       - $ref: '#/components/parameters/q'
       - $ref: '#/components/parameters/status'
+      - name: sort
+        in: query
+        required: false
+        description: Column to sort by.
+        schema:
+          type: string
+          enum:
+          - created
+          - name
+          - role
+          - sign_in
+          - email_verified
+          - blocked
+          default: created
+      - name: order
+        in: query
+        required: false
+        description: Sort direction.
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
       responses:
         '200':
           description: Success
