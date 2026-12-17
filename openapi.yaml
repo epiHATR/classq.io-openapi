@@ -9650,7 +9650,10 @@ paths:
       - Sessions
       summary: List sessions and enrollment batches
       description: 'Handler: `quiz.ListSessions`. Requires `content.manage` in addition to a valid JWT.
-        exam_id or flat=1 returns per-user rows. Otherwise CM batch entries.'
+        exam_id or flat=1 returns per-user rows. Otherwise CM batch entries,
+        including groups with only pending invites. Batch entries sort by `exam`, `user`, `result`,
+        `score`, `created_at` or `kind`; rows without a result or score stay last. Without `sort`,
+        groups with only pending invites come first, then the newest entries.'
       operationId: getApiContentSessions
       parameters:
       - $ref: '#/components/parameters/page'
