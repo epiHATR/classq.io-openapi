@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.15
+  version: 1.1.17
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -327,7 +327,9 @@ paths:
       tags:
       - Auth
       summary: Email and password login
-      description: 'Handler: `auth.Login`. IP limiter. May return mfa_required instead of a token.'
+      description: 'Handler: `auth.Login`. IP limiter. May return mfa_required instead of a token. At most
+        20 wrong passwords per account in 15 minutes, from any address; then 429 with `Retry-After`. A
+        successful sign-in or a password reset clears the count.'
       operationId: postApiLogin
       responses:
         '200':
@@ -373,7 +375,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: login IP limiter
+      x-classq-rate-limit: 20/min per IP and 20 attempts per 15 min per account
       requestBody:
         required: true
         content:
@@ -385,7 +387,9 @@ paths:
       tags:
       - Auth
       summary: Complete login with a TOTP code
-      description: 'Handler: `auth.LoginMFA`.'
+      description: 'Handler: `auth.LoginMFA`. At most 10 wrong codes per account in 15 minutes, shared
+        with disabling MFA; then 429 with `Retry-After`. Rejects a challenge issued before the last password
+        change.'
       operationId: postApiLoginMfa
       responses:
         '200':
@@ -431,7 +435,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: login IP limiter
+      x-classq-rate-limit: 20/min per IP and 10 attempts per 15 min per account
       requestBody:
         required: true
         content:
@@ -443,7 +447,8 @@ paths:
       tags:
       - Auth
       summary: Begin passwordless WebAuthn login
-      description: 'Handler: `auth.LoginWebAuthnBegin`. WebAuthn ceremony options.'
+      description: 'Handler: `auth.LoginWebAuthnBegin`. WebAuthn ceremony options. Limited per IP and
+        step.'
       operationId: postApiLoginWebauthnBegin
       responses:
         '200':
@@ -489,12 +494,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+      x-classq-rate-limit: 20/min per IP and step
   /api/login/webauthn:
     post:
       tags:
       - Auth
       summary: Finish passwordless WebAuthn login
-      description: 'Handler: `auth.LoginWebAuthnFinish`.'
+      description: 'Handler: `auth.LoginWebAuthnFinish`. Limited per IP and step.'
       operationId: postApiLoginWebauthn
       responses:
         '200':
@@ -540,6 +546,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+      x-classq-rate-limit: 20/min per IP and step
       requestBody:
         required: true
         content:
@@ -551,7 +558,7 @@ paths:
       tags:
       - Auth
       summary: Begin WebAuthn MFA during login
-      description: 'Handler: `auth.LoginMFAWebAuthnBegin`.'
+      description: 'Handler: `auth.LoginMFAWebAuthnBegin`. Limited per IP and step.'
       operationId: postApiLoginMfaWebauthnBegin
       responses:
         '200':
@@ -597,6 +604,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+      x-classq-rate-limit: 20/min per IP and step
       requestBody:
         required: true
         content:
@@ -608,7 +616,7 @@ paths:
       tags:
       - Auth
       summary: Finish WebAuthn MFA during login
-      description: 'Handler: `auth.LoginMFAWebAuthnFinish`.'
+      description: 'Handler: `auth.LoginMFAWebAuthnFinish`. Limited per IP and step.'
       operationId: postApiLoginMfaWebauthn
       responses:
         '200':
@@ -654,6 +662,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+      x-classq-rate-limit: 20/min per IP and step
       requestBody:
         required: true
         content:
@@ -665,7 +674,7 @@ paths:
       tags:
       - Auth
       summary: Register with email and password
-      description: 'Handler: `auth.Register`.'
+      description: 'Handler: `auth.Register`. Over the limit: 429 with `Retry-After`.'
       operationId: postApiRegister
       responses:
         '200':
@@ -711,6 +720,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+      x-classq-rate-limit: 60 per 15 min per IP
       requestBody:
         required: true
         content:
@@ -895,7 +905,8 @@ paths:
       tags:
       - Auth
       summary: Set a new password with a reset token
-      description: 'Handler: `auth.ResetPassword`.'
+      description: 'Handler: `auth.ResetPassword`. Ends every session of the account: older access tokens,
+        refresh tokens and MFA challenges stop working. Also clears the count of wrong passwords.'
       operationId: postApiResetPassword
       responses:
         '200':
@@ -953,7 +964,7 @@ paths:
       tags:
       - Auth
       summary: Confirm an email verification token
-      description: 'Handler: `auth.VerifyEmail`.'
+      description: 'Handler: `auth.VerifyEmail`. Over the limit: 429 with `Retry-After`.'
       operationId: postApiVerifyEmail
       responses:
         '200':
@@ -999,6 +1010,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+      x-classq-rate-limit: 60 per 15 min per IP
       requestBody:
         required: true
         content:
@@ -1552,7 +1564,7 @@ paths:
       tags:
       - Auth
       summary: Revoke the refresh token
-      description: 'Handler: `auth.Logout`.'
+      description: 'Handler: `auth.Logout`. Also revokes the refresh token in the session cookie.'
       operationId: postApiLogout
       responses:
         '200':
@@ -1919,7 +1931,8 @@ paths:
       tags:
       - Auth
       summary: Self-enroll policy for the signed-in user
-      description: 'Handler: `quiz.GetMyEnrollmentSettings`.'
+      description: 'Handler: `quiz.GetMyEnrollmentSettings`. `notifications_enabled` tells whether in-app
+        notifications are on.'
       operationId: getApiMeEnrollmentSettings
       responses:
         '200':
@@ -2536,7 +2549,8 @@ paths:
       tags:
       - Exam session
       summary: Save an in-progress answer
-      description: 'Handler: `quiz.SaveMySessionAnswer`. Rejected after that question was revealed.'
+      description: 'Handler: `quiz.SaveMySessionAnswer`. Rejected after that question was revealed. 409
+        when another request kept changing the session at the same time; safe to send again.'
       operationId: patchApiMeSessionsBySessionIDAnswers
       parameters:
       - name: sessionID
@@ -2678,7 +2692,8 @@ paths:
       tags:
       - Exam session
       summary: Flag or unflag a question for review
-      description: 'Handler: `quiz.SaveMySessionReviewFlag`.'
+      description: 'Handler: `quiz.SaveMySessionReviewFlag`. 409 when another request kept changing the
+        session at the same time; safe to send again.'
       operationId: patchApiMeSessionsBySessionIDReviewFlags
       parameters:
       - name: sessionID
@@ -2748,7 +2763,8 @@ paths:
       tags:
       - Exam session
       summary: Submit the session
-      description: 'Handler: `quiz.SubmitMySession`.'
+      description: 'Handler: `quiz.SubmitMySession`. Submitting a completed session, or one whose time ran
+        out, returns its completed state.'
       operationId: postApiMeSessionsBySessionIDSubmit
       parameters:
       - name: sessionID
@@ -3067,7 +3083,8 @@ paths:
       tags:
       - Notifications
       summary: My notifications
-      description: 'Handler: `notifications.ListMine`.'
+      description: 'Handler: `notifications.ListMine`. 403 while notifications are turned off, by an
+        administrator or with ENABLE_SYSTEM_NOTIFICATION=false.'
       operationId: getApiMeNotifications
       parameters:
       - $ref: '#/components/parameters/limit'
@@ -3125,7 +3142,8 @@ paths:
       tags:
       - Notifications
       summary: Unread notification count
-      description: 'Handler: `notifications.UnreadCount`.'
+      description: 'Handler: `notifications.UnreadCount`. 403 while notifications are turned off, by an
+        administrator or with ENABLE_SYSTEM_NOTIFICATION=false.'
       operationId: getApiMeNotificationsUnreadCount
       responses:
         '200':
@@ -4313,7 +4331,8 @@ paths:
       tags:
       - Notifications
       summary: Mark one notification read
-      description: 'Handler: `notifications.MarkRead`.'
+      description: 'Handler: `notifications.MarkRead`. 403 while notifications are turned off, by an
+        administrator or with ENABLE_SYSTEM_NOTIFICATION=false.'
       operationId: postApiMeNotificationsByNotificationIDRead
       parameters:
       - name: notificationID
@@ -4376,7 +4395,8 @@ paths:
       tags:
       - Notifications
       summary: Mark all notifications read
-      description: 'Handler: `notifications.MarkAllRead`.'
+      description: 'Handler: `notifications.MarkAllRead`. 403 while notifications are turned off, by an
+        administrator or with ENABLE_SYSTEM_NOTIFICATION=false.'
       operationId: postApiMeNotificationsReadAll
       responses:
         '200':
@@ -5338,7 +5358,8 @@ paths:
       tags:
       - Profile
       summary: Change password
-      description: 'Handler: `profile.ChangePassword`.'
+      description: 'Handler: `profile.ChangePassword`. Ends every session, including this one: older
+        access tokens, refresh tokens and MFA challenges stop working. Sign in again afterwards.'
       operationId: postApiProfileChangePassword
       responses:
         '200':
@@ -5518,7 +5539,8 @@ paths:
       tags:
       - Profile
       summary: Disable TOTP MFA
-      description: 'Handler: `profile.DisableMFA`.'
+      description: 'Handler: `profile.DisableMFA`. At most 10 wrong codes per account in 15 minutes,
+        shared with MFA sign-in; then 429 with `Retry-After`.'
       operationId: postApiProfileMfaDisable
       responses:
         '200':
@@ -9828,7 +9850,8 @@ paths:
       - Sessions
       summary: Update session status
       description: 'Handler: `quiz.UpdateSessionStatus`. Requires `content.manage` in addition to a valid
-        JWT.'
+        JWT. Setting `completed` scores the saved answers but grants no certificate. 409 when the session
+        was changed at the same time.'
       operationId: patchApiContentSessionsBySessionID
       parameters:
       - name: sessionID
@@ -10624,7 +10647,8 @@ paths:
       tags:
       - Sessions
       summary: Reset a session so it can be retaken
-      description: 'Handler: `quiz.ResetSession`. Requires `content.manage` in addition to a valid JWT.'
+      description: 'Handler: `quiz.ResetSession`. Requires `content.manage` in addition to a valid JWT.
+        409 when the session was changed at the same time.'
       operationId: postApiContentSessionsBySessionIDReset
       parameters:
       - name: sessionID
@@ -11915,7 +11939,10 @@ paths:
       - Admin
       summary: Application settings
       description: 'Handler: `admin.GetSettings`. Requires `application.settings` in addition to a valid
-        JWT.'
+        JWT. `system_notification_available` is false when the deployment sets
+        ENABLE_SYSTEM_NOTIFICATION=false. `notification_settings` and `advanced_notifications` have the
+        fields of the PATCH body, except that the Telegram bot token is never returned: `bot_token_set`
+        tells whether there is one.'
       operationId: getApiAdminSettings
       responses:
         '200':
@@ -11973,7 +12000,10 @@ paths:
       - Admin
       summary: Update application settings
       description: 'Handler: `admin.UpdateSettings`. Requires `application.settings` in addition to a
-        valid JWT. Reveal-correct flags are stored only as effective when reveal_exam_result is true.'
+        valid JWT. Reveal-correct flags are stored only as effective when reveal_exam_result is true.
+        Objects in `notification_settings` and `advanced_notifications` may hold only the fields that
+        change; sending them returns 403 when ENABLE_SYSTEM_NOTIFICATION=false. 400 for a malformed Telegram
+        token or chat ID, and for turning Telegram on without both.'
       operationId: patchApiAdminSettings
       responses:
         '200':
@@ -15680,7 +15710,7 @@ paths:
       - Admin
       summary: Empty in-app notifications
       description: 'Handler: `notifications.Empty`. Requires `application.settings`, `setup_admin` in
-        addition to a valid JWT.'
+        addition to a valid JWT. 403 when ENABLE_SYSTEM_NOTIFICATION=false.'
       operationId: deleteApiAdminNotifications
       responses:
         '200':
@@ -15734,6 +15764,78 @@ paths:
       x-classq-permission:
       - application.settings
       - setup_admin
+  /api/admin/notifications/telegram/test:
+    post:
+      tags:
+      - Admin
+      summary: Send a Telegram test message
+      description: 'Handler: `notifications.TestTelegram`. Requires `application.settings` in addition to
+        a valid JWT. Sends to the saved bot and chat, also while the channel is off. 400 when the token or
+        chat ID is missing, 403 when ENABLE_SYSTEM_NOTIFICATION=false, 502 with the reason when Telegram
+        does not accept the message.'
+      operationId: postApiAdminNotificationsTelegramTest
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent:
+                    type: boolean
+                required:
+                - sent
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Telegram rejected the message or could not be reached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
 components:
   securitySchemes:
     bearerAuth:
@@ -17051,6 +17153,63 @@ components:
           items:
             type: string
       additionalProperties: false
+    NotificationEvents:
+      type: object
+      description: One switch per event that can send a notification.
+      properties:
+        enrollment_assigned:
+          type: boolean
+        enrollment_reset:
+          type: boolean
+        session_completed:
+          type: boolean
+        certification_exam_completed:
+          type: boolean
+    NotificationSettings:
+      type: object
+      description: In-app notifications. `enabled` turns all of them on or off. Everything is on by default.
+      properties:
+        enabled:
+          type: boolean
+        enrollment_assigned:
+          type: boolean
+        enrollment_reset:
+          type: boolean
+        session_completed:
+          type: boolean
+        certification_exam_completed:
+          type: boolean
+    AdvancedNotificationSettings:
+      type: object
+      description: Channels outside the application. They work independently of notification_settings.
+      properties:
+        enabled:
+          type: boolean
+        events:
+          description: Shared by all channels.
+          $ref: '#/components/schemas/NotificationEvents'
+        telegram:
+          $ref: '#/components/schemas/TelegramNotificationSettings'
+    TelegramNotificationSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        bot_token:
+          type: string
+          writeOnly: true
+          description: Stored encrypted and never returned. Empty removes it.
+        bot_token_set:
+          type: boolean
+          readOnly: true
+        chat_id:
+          type: string
+          description: Numeric chat ID or @channelname.
+        language:
+          type: string
+          enum:
+          - vi
+          - en-US
     UpdateApplicationSettingsRequest:
       type: object
       properties:
@@ -17113,6 +17272,10 @@ components:
           type: boolean
         allow_soft_delete:
           type: boolean
+        notification_settings:
+          $ref: '#/components/schemas/NotificationSettings'
+        advanced_notifications:
+          $ref: '#/components/schemas/AdvancedNotificationSettings'
         level_suggestion_enabled:
           type: boolean
         level_suggestion_daily_limit:

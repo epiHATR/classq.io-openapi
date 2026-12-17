@@ -2,7 +2,7 @@
 
 OpenAPI 3.1 contract for the ClassQ.io HTTP API. The application code lives in the sibling repo [`classqIO`](../classqIO). This repo is the API documentation.
 
-`openapi.yaml` matches app version **1.1.9** (`classqIO/backend/VERSION`).
+`openapi.yaml` matches app version **1.1.17** (`classqIO/backend/VERSION`).
 
 ## What is documented
 
