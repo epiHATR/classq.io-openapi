@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.17
+  version: 1.1.19
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -2488,6 +2488,71 @@ paths:
       description: 'Handler: `quiz.GetMySessionExam`. Learner options never include is_correct. Questions
         may include correct_answer_count.'
       operationId: getApiMeSessionsBySessionIDExam
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/me/sessions/{sessionID}/status:
+    get:
+      tags:
+      - Exam session
+      summary: Status of my exam session
+      description: 'Handler: `quiz.GetMySessionStatus`. Returns `{ status, paused }`. The exam page polls it
+        to notice when an admin pauses, resumes or submits the attempt. Each call also marks the learner as
+        connected for the admin view.'
+      operationId: getApiMeSessionsBySessionIDStatus
       parameters:
       - name: sessionID
         in: path
@@ -10121,8 +10186,217 @@ paths:
         in addition to a valid JWT. Returns the learner, timing, answered, unanswered and flagged counts,
         and each question with the saved selection. Answer options never carry `is_correct`; correct answers
         appear only for questions the learner already revealed. An attempt past its time limit is submitted
-        first, so check `status`.'
+        first, so check `status`. While `paused` is true the clock stands still.
+        `connected` tells whether the exam page checked in within the last 20 seconds, `last_seen_at` when.'
       operationId: getApiContentSessionsBySessionIDProgress
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
+      - application.settings
+  /api/content/sessions/{sessionID}/submit:
+    post:
+      tags:
+      - Sessions
+      summary: Submit a running exam session as admin
+      description: 'Handler: `quiz.AdminSubmitSession`. Requires `content.manage`, `application.settings`
+        in addition to a valid JWT. Scores the saved answers, completes the attempt and runs the same follow-up as a learner submit
+        (notifications, automatic certificate). Works on a paused attempt. An already completed attempt
+        is returned unchanged. Returns the new progress; 409 when the
+        attempt is not in progress.'
+      operationId: postApiContentSessionsBySessionIDSubmit
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
+      - application.settings
+  /api/content/sessions/{sessionID}/pause:
+    post:
+      tags:
+      - Sessions
+      summary: Pause a running exam session
+      description: 'Handler: `quiz.AdminPauseSession`. Requires `content.manage`, `application.settings`
+        in addition to a valid JWT. Stops the clock and refuses learner changes with 409 until resumed. Pausing a paused attempt
+        changes nothing. Returns the new progress; 409 when the
+        attempt is not in progress.'
+      operationId: postApiContentSessionsBySessionIDPause
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
+      - application.settings
+  /api/content/sessions/{sessionID}/resume:
+    post:
+      tags:
+      - Sessions
+      summary: Resume a paused exam session
+      description: 'Handler: `quiz.AdminResumeSession`. Requires `content.manage`, `application.settings`
+        in addition to a valid JWT. The learner continues with the time left when it was paused. Resuming a running attempt changes
+        nothing. Returns the new progress; 409 when the
+        attempt is not in progress.'
+      operationId: postApiContentSessionsBySessionIDResume
       parameters:
       - name: sessionID
         in: path
