@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.19
+  version: 1.1.20
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -2502,6 +2502,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/me/sessions/{sessionID}/leave:
+    post:
+      tags:
+      - Exam session
+      summary: Leave my exam page
+      description: 'Handler: `quiz.LeaveMySession`. Sent by the exam page when it is closed or left, so the admin
+        view shows the learner as disconnected at once. The attempt does not change.'
+      operationId: postApiMeSessionsBySessionIDLeave
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No content
         '400':
           description: Bad request
           content:
@@ -10177,6 +10237,63 @@ paths:
                 $ref: '#/components/schemas/Error'
       x-classq-permission:
       - content.manage
+  /api/content/sessions/events:
+    get:
+      tags:
+      - Sessions
+      summary: Live session changes
+      description: 'Handler: `quiz.StreamSessionEvents`. Requires `content.manage` in addition to a valid JWT.
+        Server-sent events that stay open for up to 5 minutes; connect again when the stream ends. Sends `ready`
+        once, then `changed` whenever a session list changed (new, started, finished or deleted session) or, with
+        `session_id`, whenever that session changed. Events carry no data: read the new state from
+        the sessions or progress endpoint. A comment line is sent every 20 seconds to keep the connection open.'
+      operationId: getApiContentSessionsEvents
+      parameters:
+      - name: session_id
+        in: query
+        required: false
+        description: Follow one session instead of the session lists.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
   /api/content/sessions/{sessionID}/progress:
     get:
       tags:
@@ -10187,7 +10304,7 @@ paths:
         and each question with the saved selection. Answer options never carry `is_correct`; correct answers
         appear only for questions the learner already revealed. An attempt past its time limit is submitted
         first, so check `status`. While `paused` is true the clock stands still.
-        `connected` tells whether the exam page checked in within the last 20 seconds, `last_seen_at` when.'
+        `connected` tells whether the exam page checked in within the last 12 seconds and was not left, `last_seen_at` when.'
       operationId: getApiContentSessionsBySessionIDProgress
       parameters:
       - name: sessionID
