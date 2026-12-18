@@ -10112,6 +10112,76 @@ paths:
                 $ref: '#/components/schemas/Error'
       x-classq-permission:
       - content.manage
+  /api/content/sessions/{sessionID}/progress:
+    get:
+      tags:
+      - Sessions
+      summary: Admin view of a running exam session
+      description: 'Handler: `quiz.GetSessionProgress`. Requires `content.manage`, `application.settings`
+        in addition to a valid JWT. Returns the learner, timing, answered, unanswered and flagged counts,
+        and each question with the saved selection. Answer options never carry `is_correct`; correct answers
+        appear only for questions the learner already revealed. An attempt past its time limit is submitted
+        first, so check `status`.'
+      operationId: getApiContentSessionsBySessionIDProgress
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JsonObject'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
+      - application.settings
   /api/content/sessions/{sessionID}/result:
     get:
       tags:
