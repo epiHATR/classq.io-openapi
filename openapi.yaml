@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.20
+  version: 1.1.21
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -6702,6 +6702,229 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReplyRequest'
+  /api/me/mailbox:
+    get:
+      tags:
+      - Mailbox
+      summary: Messages and notifications in one list
+      description: 'Handler: `contact.ListFeed`. Newest first. A page after the last one returns the last
+        page. Sent contains messages only. Important has the flagged items of the inbox and the sent mail.
+        Administrators also see contact-form messages.'
+      operationId: getApiMeMailbox
+      parameters:
+      - name: folder
+        in: query
+        schema:
+          type: string
+          enum: [inbox, important, sent, trash]
+          default: inbox
+      - name: category
+        in: query
+        description: Leave out for both kinds.
+        schema:
+          type: string
+          enum: [message, notification]
+      - name: q
+        in: query
+        description: Text to find.
+        schema:
+          type: string
+          maxLength: 100
+      - name: unread
+        in: query
+        description: Set to `1` for unread items only.
+        schema:
+          type: string
+          enum: ['1', 'true']
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      description: A message or a notification; `kind` tells which. Messages have the same
+                        fields as in the other mailbox endpoints.
+                      required: [kind, id, title, content, read, created_at]
+                      properties:
+                        kind:
+                          type: string
+                          enum: [message, notification]
+                        id: {type: string}
+                        title: {type: string}
+                        content: {type: string}
+                        read: {type: boolean}
+                        important:
+                          type: boolean
+                          description: Flagged by the signed-in user; nobody else sees it.
+                        folder:
+                          type: string
+                          description: Messages in the important folder only; where the message is.
+                          enum: [inbox, sent]
+                        created_at: {type: string, format: date-time}
+                        type:
+                          type: string
+                          description: Notifications only.
+                        metadata:
+                          type: object
+                          description: Notifications only.
+                          additionalProperties: true
+                      additionalProperties: true
+                  total: {type: integer}
+                  page: {type: integer}
+                  page_size: {type: integer}
+                  unread:
+                    type: object
+                    required: [messages, notifications, total]
+                    properties:
+                      messages: {type: integer}
+                      notifications: {type: integer}
+                      total: {type: integer}
+                  trash_enabled:
+                    type: boolean
+                    description: When false, moving to the trash deletes permanently.
+                  notifications_enabled: {type: boolean}
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/me/mailbox/unread-count:
+    get:
+      tags:
+      - Mailbox
+      summary: Unread messages and notifications
+      description: 'Handler: `contact.FeedUnreadCount`.'
+      operationId: getApiMeMailboxUnreadCount
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages, notifications, total]
+                properties:
+                  messages: {type: integer}
+                  notifications: {type: integer}
+                  total: {type: integer}
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/me/mailbox/actions:
+    post:
+      tags:
+      - Mailbox
+      summary: Mark, trash, restore or delete items
+      description: 'Handler: `contact.FeedAction`. Give `items`, or `all` for the whole folder: `read`
+        and `trash` in the inbox, `delete` in the trash. Only the signed-in user''s copy changes; items
+        that are not theirs are skipped. `delete` works only on items in the trash and is permanent.'
+      operationId: postApiMeMailboxActions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [read, unread, flag, unflag, trash, restore, delete]
+                folder:
+                  type: string
+                  enum: [inbox, important, sent, trash]
+                  default: inbox
+                category:
+                  type: string
+                  description: With `all`, limits the action to one kind.
+                  enum: ['', message, notification]
+                all: {type: boolean}
+                items:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [kind, id]
+                    properties:
+                      kind:
+                        type: string
+                        enum: [message, notification]
+                      id: {type: string}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: {type: integer}
+                  unread:
+                    type: object
+                    required: [messages, notifications, total]
+                    properties:
+                      messages: {type: integer}
+                      notifications: {type: integer}
+                      total: {type: integer}
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/me/mailbox/recipients:
     get:
       tags:
