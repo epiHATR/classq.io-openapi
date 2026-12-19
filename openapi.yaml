@@ -17806,6 +17806,9 @@ components:
           type: boolean
         devtools_warning_limit:
           type: integer
+        anti_copy_enabled:
+          type: boolean
+          description: Add hidden characters to question text while an exam is running; needs exam_protection_enabled
         randomize_question_order:
           type: boolean
         randomize_answer_order:
@@ -18335,6 +18338,9 @@ components:
           type: boolean
         devtools_warning_limit:
           type: integer
+        anti_copy_enabled:
+          type: boolean
+          description: Add hidden characters to question text while an exam is running; needs exam_protection_enabled
         randomize_question_order:
           type: boolean
         randomize_answer_order:
