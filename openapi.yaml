@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.22
+  version: 1.1.23
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -375,7 +375,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: 20/min per IP and 20 attempts per 15 min per account
+      x-classq-rate-limit: 100/min per IP and 20 attempts per 15 min per account
       requestBody:
         required: true
         content:
@@ -435,7 +435,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: 20/min per IP and 10 attempts per 15 min per account
+      x-classq-rate-limit: 100/min per IP and 10 attempts per 15 min per account
       requestBody:
         required: true
         content:
@@ -494,7 +494,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: 20/min per IP and step
+      x-classq-rate-limit: 100/min per IP and step
   /api/login/webauthn:
     post:
       tags:
@@ -546,7 +546,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: 20/min per IP and step
+      x-classq-rate-limit: 100/min per IP and step
       requestBody:
         required: true
         content:
@@ -604,7 +604,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: 20/min per IP and step
+      x-classq-rate-limit: 100/min per IP and step
       requestBody:
         required: true
         content:
@@ -662,7 +662,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
-      x-classq-rate-limit: 20/min per IP and step
+      x-classq-rate-limit: 100/min per IP and step
       requestBody:
         required: true
         content:
@@ -2722,6 +2722,16 @@ paths:
         description: sessionID path value.
         schema:
           type: string
+      - name: brief
+        in: query
+        required: false
+        description: '`1`: reply with `brief` (true), `session_id`, `status`, `server_now`, `deadline_at`, `paused`,
+          `protection_violation_count` and the changed `question` instead of the whole exam. The whole exam
+          is still returned when the attempt ended because its time ran out.'
+        schema:
+          type: string
+          enum:
+          - '1'
       responses:
         '200':
           description: Success
@@ -2865,6 +2875,16 @@ paths:
         description: sessionID path value.
         schema:
           type: string
+      - name: brief
+        in: query
+        required: false
+        description: '`1`: reply with `brief` (true), `session_id`, `status`, `server_now`, `deadline_at`, `paused`,
+          `protection_violation_count` and the changed `question` instead of the whole exam. The whole exam
+          is still returned when the attempt ended because its time ran out.'
+        schema:
+          type: string
+          enum:
+          - '1'
       responses:
         '200':
           description: Success
