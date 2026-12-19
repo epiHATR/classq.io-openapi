@@ -7007,30 +7007,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/me/mailbox/events:
+  /api/me/mailbox/live:
     get:
       tags:
       - Mailbox
-      summary: Live inbox changes
-      description: 'Handler: `contact.StreamFeedEvents`. Server-sent events that stay open for up to 5 minutes;
-        connect again when the stream ends. Sends `ready` once, then `changed` whenever a message or
-        notification of the signed-in user was received, sent, read or deleted. Events carry no data: read
-        the new state from the mailbox endpoints. A comment line is sent every 20 seconds to keep the
-        connection open.'
-      operationId: getApiMeMailboxEvents
+      summary: Live inbox (WebSocket)
+      description: 'Handler: `contact.LiveFeed`. A WebSocket that stays open. Send `{"token": "<access token>"}`
+        as the first message within 10 seconds; an `Authorization` header is not used. The server then sends
+        JSON messages with a `type`: `ready` once after signing in; `messages` with `items` (new or changed
+        messages as the user may see them, each with `kind`, `important`, `new` and `folders`: `inbox`
+        and/or `sent`) and `unread` counts; `changed` when the inbox has to be read again from the mailbox
+        endpoints; `ping` every 20 seconds. Close code 4401 means the token is not valid any more: renew
+        it and connect again.'
+      operationId: getApiMeMailboxLive
+      security: []
       responses:
-        '200':
-          description: Success
-          content:
-            text/event-stream:
-              schema:
-                type: string
-        '401':
-          description: Missing or invalid credentials
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+        '101':
+          description: Switched to the WebSocket protocol
+        '426':
+          description: Not a WebSocket request
         '503':
           description: Live updates unavailable
           content:
