@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.21
+  version: 1.1.22
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -1444,6 +1444,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security: []
+  /api/profile/gravatars/{userID}:
+    get:
+      tags:
+      - Profile
+      summary: Gravatar picture of a user
+      description: 'Handler: `profile.ServeGravatar`. Used as `avatar_url` of users without an uploaded picture,
+        and as `gravatar_url` in the profile. The server fetches it, so the hash of the email address is not
+        shown. Not found when switched off with `GRAVATAR_BASE_URL=off`.'
+      operationId: getApiProfileGravatarsByUserID
+      parameters:
+      - name: userID
+        in: path
+        required: true
+        description: userID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Picture
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '204':
+          description: The user has no Gravatar
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/profile/avatars/{filename}:
     get:
       tags:
@@ -6775,6 +6813,30 @@ paths:
                         important:
                           type: boolean
                           description: Flagged by the signed-in user; nobody else sees it.
+                        sender:
+                          type: object
+                          description: Messages only.
+                          properties:
+                            name: {type: string}
+                            email:
+                              type: string
+                              description: Masked for people who are not administrators, unless it is
+                                their own address or they typed it.
+                            avatar_url: {type: string}
+                            admin: {type: boolean}
+                            me: {type: boolean}
+                        recipient:
+                          type: object
+                          description: Messages to one person only.
+                          properties:
+                            name: {type: string}
+                            email:
+                              type: string
+                              description: Masked for people who are not administrators, unless it is
+                                their own address or they typed it.
+                            avatar_url: {type: string}
+                            admin: {type: boolean}
+                            me: {type: boolean}
                         folder:
                           type: string
                           description: Messages in the important folder only; where the message is.
@@ -6921,6 +6983,36 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/me/mailbox/events:
+    get:
+      tags:
+      - Mailbox
+      summary: Live inbox changes
+      description: 'Handler: `contact.StreamFeedEvents`. Server-sent events that stay open for up to 5 minutes;
+        connect again when the stream ends. Sends `ready` once, then `changed` whenever a message or
+        notification of the signed-in user was received, sent, read or deleted. Events carry no data: read
+        the new state from the mailbox endpoints. A comment line is sent every 20 seconds to keep the
+        connection open.'
+      operationId: getApiMeMailboxEvents
+      responses:
+        '200':
+          description: Success
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Live updates unavailable
           content:
             application/json:
               schema:
@@ -18037,6 +18129,10 @@ components:
           type: string
         content:
           type: string
+        quote_id:
+          type: string
+          description: A message of the same conversation to quote; 400 otherwise. The reply then has `quote`
+            with `id`, `content` (at most 300 characters and `…`) and `sender`.
       additionalProperties: false
       required:
       - content
@@ -18204,6 +18300,10 @@ components:
         show_site_version:
           type: boolean
           description: Show the release version in the footer, before the copyright text. Default false.
+        inbox_thread_style:
+          type: string
+          enum: [stack, chat]
+          description: How a conversation looks in the inbox. Default stack.
         login_page:
           $ref: '#/components/schemas/AuthPageCopy'
         register_page:
