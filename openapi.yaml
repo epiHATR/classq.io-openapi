@@ -3134,6 +3134,81 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-classq-rate-limit: 120/min per user and session
+  /api/me/sessions/{sessionID}/capture-attempt:
+    post:
+      tags:
+      - Exam session
+      summary: Report a capture attempt
+      description: 'Handler: `quiz.ReportMySessionCapture`. Counts that the learner left the window, printed or pressed Print Screen, for the live view of administrators. Never ends the attempt. 403 when `capture_guard_enabled` is off for the exam.'
+      operationId: postApiMeSessionsBySessionIDCaptureAttempt
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - kind
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - left_window
+                  - print_screen
+                  - print
+      responses:
+        '204':
+          description: Counted
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-rate-limit: 120/min per user and session
   /api/me/sessions/{sessionID}/result:
     get:
       tags:
@@ -17809,6 +17884,12 @@ components:
         anti_copy_enabled:
           type: boolean
           description: Add hidden characters to question text while an exam is running; needs exam_protection_enabled
+        blur_on_leave_enabled:
+          type: boolean
+          description: Hide the question while the exam window has no focus; needs exam_protection_enabled
+        capture_guard_enabled:
+          type: boolean
+          description: Block printing and count capture attempts; needs exam_protection_enabled
         randomize_question_order:
           type: boolean
         randomize_answer_order:
@@ -18341,6 +18422,12 @@ components:
         anti_copy_enabled:
           type: boolean
           description: Add hidden characters to question text while an exam is running; needs exam_protection_enabled
+        blur_on_leave_enabled:
+          type: boolean
+          description: Hide the question while the exam window has no focus; needs exam_protection_enabled
+        capture_guard_enabled:
+          type: boolean
+          description: Block printing and count capture attempts; needs exam_protection_enabled
         randomize_question_order:
           type: boolean
         randomize_answer_order:
