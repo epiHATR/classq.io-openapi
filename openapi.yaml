@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.28
+  version: 1.1.29
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -61,6 +61,8 @@ tags:
   description: Content-manager session grants, resets, and exports.
 - name: Certificates
   description: Grant, revoke, and export certificates.
+- name: Third-party
+  description: Read-only content for other programs, with an API token. Its permissions and filters decide what exists for the program.
 - name: Bot
   description: Practice questions for other programs, with an API token.
 security:
@@ -16728,6 +16730,7 @@ paths:
               type: object
               required:
               - name
+              - scopes
               properties:
                 name:
                   type: string
@@ -16737,6 +16740,10 @@ paths:
                   minimum: 0
                   maximum: 3650
                   description: 0 or missing means it does not expire.
+                scopes:
+                  $ref: '#/components/schemas/APITokenScopes'
+                filters:
+                  $ref: '#/components/schemas/APITokenFilters'
       responses:
         '201':
           description: Created
@@ -16775,7 +16782,117 @@ paths:
                 $ref: '#/components/schemas/Error'
       x-classq-permission:
       - application.settings
+  /api/admin/api-token-categories:
+    get:
+      tags:
+      - Admin
+      summary: Categories for the filter of an API token
+      description: 'Handler: `quiz.ListCategories`. Requires `application.settings` in addition to a valid JWT; `content.manage` is not needed.'
+      operationId: getApiAdminApiTokenCategories
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TokenCategory'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
   /api/admin/api-tokens/{tokenID}:
+    patch:
+      tags:
+      - Admin
+      summary: Change an API token
+      description: 'Handler: `admin.UpdateAPIToken`. Requires `application.settings` in addition to a valid JWT. Replaces the name, permissions and filters. The token itself and its expiry stay the same; the next request already has the new access.'
+      operationId: patchApiAdminApiTokensByTokenID
+      parameters:
+      - name: tokenID
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - scopes
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                scopes:
+                  $ref: '#/components/schemas/APITokenScopes'
+                filters:
+                  $ref: '#/components/schemas/APITokenFilters'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    $ref: '#/components/schemas/APIToken'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
     delete:
       tags:
       - Admin
@@ -16817,12 +16934,311 @@ paths:
                 $ref: '#/components/schemas/Error'
       x-classq-permission:
       - application.settings
+  /api/v1/exams:
+    get:
+      tags:
+      - Third-party
+      summary: List exams
+      description: 'Handler: `quiz.ListTokenExams`. Needs the API token permission `exams.read`. Only published exams of the exam types of the token.'
+      operationId: getApiV1Exams
+      parameters:
+      - name: q
+        in: query
+        description: Search in title and description.
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  exams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TokenExam'
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  page_size:
+                    type: integer
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
+  /api/v1/exams/{examID}:
+    get:
+      tags:
+      - Third-party
+      summary: Read an exam
+      description: 'Handler: `quiz.GetTokenExam`. Needs `exams.read`. `modules` is only present when the token also has `questions.read`, and lists only questions that the token may read, so there can be fewer than `question_count`.'
+      operationId: getApiV1ExamsByExamID
+      parameters:
+      - name: examID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenExam'
+        '404':
+          description: Not found, or outside the filters of the token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
+  /api/v1/questions:
+    get:
+      tags:
+      - Third-party
+      summary: List questions
+      description: 'Handler: `quiz.ListTokenQuestions`. Needs `questions.read`. Only questions inside the filters of the token.'
+      operationId: getApiV1Questions
+      parameters:
+      - name: q
+        in: query
+        description: Search in prompt and slug.
+        schema:
+          type: string
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: page_size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: category_id
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TokenQuestion'
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  page_size:
+                    type: integer
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
+  /api/v1/questions/{questionID}:
+    get:
+      tags:
+      - Third-party
+      summary: Read a question
+      description: 'Handler: `quiz.GetTokenQuestion`. Needs `questions.read`.'
+      operationId: getApiV1QuestionsByQuestionID
+      parameters:
+      - name: questionID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenQuestion'
+        '404':
+          description: Not found, or outside the filters of the token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
+  /api/v1/categories:
+    get:
+      tags:
+      - Third-party
+      summary: List categories
+      description: 'Handler: `quiz.ListTokenCategories`. Needs `categories.read`. Only the categories of the token.'
+      operationId: getApiV1Categories
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TokenCategory'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
   /api/bot/practice-questions/random:
     get:
       tags:
       - Bot
       summary: Random practice question
-      description: 'Handler: `quiz.GetRandomPracticeQuestion`. Plain text, without the correct answers. Never returns certification-only questions, questions with images, fill-in or cloze questions. 404 when there is no suitable question.'
+      description: 'Handler: `quiz.GetRandomPracticeQuestion`. Plain text, without the correct answers. Never returns certification-only questions, questions with images, fill-in or cloze questions. Needs the API token permission `practice_questions` and obeys its category filter. 404 when there is no suitable question.'
       operationId: getApiBotPracticeQuestionsRandom
       responses:
         '200':
@@ -16839,6 +17255,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
           content:
             application/json:
               schema:
@@ -16862,7 +17284,7 @@ paths:
       tags:
       - Bot
       summary: Check an answer
-      description: 'Handler: `quiz.CheckPracticeQuestion`. Correct when exactly the correct answers are chosen. Nothing is stored. 409 when an answer was edited since the question was read.'
+      description: 'Handler: `quiz.CheckPracticeQuestion`. Correct when exactly the correct answers are chosen. Nothing is stored. Needs the API token permission `practice_questions` and obeys its category filter. 409 when an answer was edited since the question was read.'
       operationId: postApiBotPracticeQuestionsByQuestionIDCheck
       parameters:
       - name: questionID
@@ -16912,6 +17334,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
           content:
             application/json:
               schema:
@@ -18262,11 +18690,9 @@ components:
           type: string
           description: Last characters of the token.
         scopes:
-          type: array
-          items:
-            type: string
-            enum:
-            - practice_questions
+          $ref: '#/components/schemas/APITokenScopes'
+        filters:
+          $ref: '#/components/schemas/APITokenFilters'
         created_by:
           type: string
         created_at:
@@ -18276,6 +18702,192 @@ components:
           type: string
           format: date-time
         last_used_at:
+          type: string
+          format: date-time
+    APITokenScopes:
+      type: array
+      minItems: 1
+      items:
+        type: string
+        enum:
+        - practice_questions
+        - exams.read
+        - questions.read
+        - categories.read
+    APITokenFilters:
+      type: object
+      description: Limits what the permissions reach. Filters of a permission that the token does not have are dropped.
+      properties:
+        exam_types:
+          type: [array, 'null']
+          description: Needs at least one item with `exams.read`.
+          items:
+            type: string
+            enum:
+            - public
+            - certification
+        question_types:
+          type: [array, 'null']
+          description: Needs at least one item with `questions.read`.
+          items:
+            type: string
+            enum:
+            - mcq
+            - fill_in
+            - cloze
+        limit_categories:
+          type: boolean
+          description: false means all categories, also those added later.
+        category_ids:
+          type: [array, 'null']
+          description: Needs at least one item with `limit_categories`. A question is included when at least one of its categories is.
+          items:
+            type: string
+        correct_answers:
+          type: boolean
+          description: With `questions.read`, also show correct answers, explanations and sources.
+        certification_questions:
+          type: boolean
+          description: With `questions.read`, also show certification-only questions.
+    TokenCategory:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        group_number:
+          type: integer
+    TokenExam:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        enrollment_type:
+          type: string
+          enum:
+          - public
+          - certification
+        exam_type:
+          type: string
+          enum:
+          - free_style
+          - moduled
+        question_count:
+          type: integer
+        time_limit_minutes:
+          type: integer
+        passing_score:
+          type: integer
+        passing_type:
+          type: string
+          enum:
+          - percent
+          - count
+        updated_at:
+          type: string
+          format: date-time
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              question_ids:
+                type: array
+                items:
+                  type: string
+    TokenQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        slug:
+          type: string
+        category_ids:
+          type: array
+          description: Only categories of the token.
+          items:
+            type: string
+        prompt:
+          type: string
+          description: HTML. Images on this site need a signed-in user, unless the site serves media from a public address.
+        question_type:
+          type: string
+          enum:
+          - mcq
+          - fill_in
+          - cloze
+        selection_type:
+          type: string
+          enum:
+          - single
+          - multiple
+          - fill_in
+          - cloze
+        access_modes:
+          type: array
+          items:
+            type: string
+        levels:
+          type: array
+          items:
+            type: integer
+        images:
+          type: array
+          items:
+            type: string
+        answers:
+          type: array
+          description: Empty for fill-in questions without the filter `correct_answers`, because their answers are the accepted texts.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              text:
+                type: string
+              is_correct:
+                type: boolean
+                description: Only with the filter `correct_answers`.
+        blanks:
+          type: array
+          description: Choices per blank of a cloze question.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              options:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    text:
+                      type: string
+                    is_correct:
+                      type: boolean
+                      description: Only with the filter `correct_answers`.
+        explanation:
+          type: string
+          description: HTML. Only with the filter `correct_answers`.
+        source:
+          type: string
+          description: Only with the filter `correct_answers`.
+        updated_at:
           type: string
           format: date-time
     PracticeQuestion:
