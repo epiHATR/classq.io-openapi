@@ -61,6 +61,8 @@ tags:
   description: Content-manager session grants, resets, and exports.
 - name: Certificates
   description: Grant, revoke, and export certificates.
+- name: Bot
+  description: Practice questions for other programs, with an API token.
 security:
 - bearerAuth: []
 paths:
@@ -16673,6 +16675,261 @@ paths:
                 $ref: '#/components/schemas/Error'
       x-classq-permission:
       - application.settings
+  /api/admin/api-tokens:
+    get:
+      tags:
+      - Admin
+      summary: List API tokens
+      description: 'Handler: `admin.ListAPITokens`. Requires `application.settings` in addition to a valid JWT. Never contains the tokens themselves.'
+      operationId: getApiAdminApiTokens
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/APIToken'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+    post:
+      tags:
+      - Admin
+      summary: Create an API token
+      description: 'Handler: `admin.CreateAPIToken`. Requires `application.settings` in addition to a valid JWT. `secret` is the token; it cannot be read again.'
+      operationId: postApiAdminApiTokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                expires_in_days:
+                  type: integer
+                  minimum: 0
+                  maximum: 3650
+                  description: 0 or missing means it does not expire.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    $ref: '#/components/schemas/APIToken'
+                  secret:
+                    type: string
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+  /api/admin/api-tokens/{tokenID}:
+    delete:
+      tags:
+      - Admin
+      summary: Revoke an API token
+      description: 'Handler: `admin.RevokeAPIToken`. Requires `application.settings` in addition to a valid JWT. The token stops working at once.'
+      operationId: deleteApiAdminApiTokensByTokenID
+      parameters:
+      - name: tokenID
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Revoked
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
+  /api/bot/practice-questions/random:
+    get:
+      tags:
+      - Bot
+      summary: Random practice question
+      description: 'Handler: `quiz.GetRandomPracticeQuestion`. Plain text, without the correct answers. Never returns certification-only questions, questions with images, fill-in or cloze questions. 404 when there is no suitable question.'
+      operationId: getApiBotPracticeQuestionsRandom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PracticeQuestion'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
+  /api/bot/practice-questions/{questionID}/check:
+    post:
+      tags:
+      - Bot
+      summary: Check an answer
+      description: 'Handler: `quiz.CheckPracticeQuestion`. Correct when exactly the correct answers are chosen. Nothing is stored. 409 when an answer was edited since the question was read.'
+      operationId: postApiBotPracticeQuestionsByQuestionIDCheck
+      parameters:
+      - name: questionID
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - answers
+              properties:
+                answers:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    description: Key of a chosen answer.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PracticeQuestionResult'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The question has changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
 components:
   securitySchemes:
     bearerAuth:
@@ -16680,6 +16937,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token from login, Google sign-in, or refresh.
+    apiToken:
+      type: http
+      scheme: bearer
+      description: API token created by an administrator (`classq_...`). Works only on `/api/bot/*`.
   parameters:
     page:
       name: page
@@ -17990,6 +18251,80 @@ components:
           items:
             type: string
       additionalProperties: false
+    APIToken:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        hint:
+          type: string
+          description: Last characters of the token.
+        scopes:
+          type: array
+          items:
+            type: string
+            enum:
+            - practice_questions
+        created_by:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+    PracticeQuestion:
+      type: object
+      properties:
+        id:
+          type: string
+        prompt:
+          type: string
+        selection_type:
+          type: string
+          enum:
+          - single
+          - multiple
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              text:
+                type: string
+    PracticeQuestionResult:
+      type: object
+      properties:
+        id:
+          type: string
+        prompt:
+          type: string
+        correct:
+          type: boolean
+        explanation:
+          type: string
+        source:
+          type: string
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              text:
+                type: string
+              selected:
+                type: boolean
+              is_correct:
+                type: boolean
     NotificationEvents:
       type: object
       description: One switch per event that can send a notification.
