@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.26
+  version: 1.1.27
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -12647,7 +12647,8 @@ paths:
         valid JWT. Reveal-correct flags are stored only as effective when reveal_exam_result is true.
         Objects in `notification_settings` and `advanced_notifications` may hold only the fields that
         change; sending them returns 403 when ENABLE_SYSTEM_NOTIFICATION=false. 400 for a malformed Telegram
-        token or chat ID, and for turning Telegram on without both.'
+        token or chat ID, for turning Telegram on without both, and for a channel template that is too long
+        or has an unknown placeholder.'
       operationId: patchApiAdminSettings
       responses:
         '200':
@@ -16547,6 +16548,59 @@ paths:
       x-classq-permission:
       - application.settings
       - setup_admin
+  /api/admin/notifications/templates:
+    get:
+      tags:
+      - Admin
+      summary: List channel message templates
+      description: 'Handler: `notifications.ListTemplates`. Requires `application.settings` in addition to
+        a valid JWT. Returns the default message and the allowed placeholders of each event. Own texts are
+        saved with `advanced_notifications.templates` of PATCH /api/admin/settings. 403 when
+        ENABLE_SYSTEM_NOTIFICATION=false.'
+      operationId: getApiAdminNotificationsTemplates
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  max_length:
+                    type: integer
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NotificationTemplateDefinition'
+                required:
+                - max_length
+                - templates
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - application.settings
   /api/admin/notifications/telegram/test:
     post:
       tags:
@@ -17971,8 +18025,51 @@ components:
         events:
           description: Shared by all channels.
           $ref: '#/components/schemas/NotificationEvents'
+        templates:
+          $ref: '#/components/schemas/NotificationTemplates'
         telegram:
           $ref: '#/components/schemas/TelegramNotificationSettings'
+    NotificationTemplates:
+      type: object
+      description: Own message per event and language, shared by all channels. Empty uses the default text;
+        a text equal to the default is stored as empty. Placeholders are written as {{.Key}}.
+      properties:
+        enrollment_assigned:
+          $ref: '#/components/schemas/BilingualText'
+        enrollment_reset:
+          $ref: '#/components/schemas/BilingualText'
+        session_completed:
+          $ref: '#/components/schemas/BilingualText'
+        certification_exam_completed:
+          $ref: '#/components/schemas/BilingualText'
+    NotificationTemplateDefinition:
+      type: object
+      properties:
+        event:
+          type: string
+          enum:
+          - enrollment_assigned
+          - enrollment_reset
+          - session_completed
+          - certification_exam_completed
+        default:
+          $ref: '#/components/schemas/BilingualText'
+        placeholders:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              example:
+                $ref: '#/components/schemas/BilingualText'
+            required:
+            - key
+            - example
+      required:
+      - event
+      - default
+      - placeholders
     TelegramNotificationSettings:
       type: object
       properties:
