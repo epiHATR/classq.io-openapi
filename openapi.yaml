@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ClassQ.io API
-  version: 1.1.29
+  version: 1.1.30
   description: 'HTTP API for ClassQ.io, an online testing and certification platform. Route registration
     lives in classqIO `backend/cmd/server/main.go`. Plugin sidecar traffic is proxied at `/api/plugins/{pluginID}`
     when the pack is available and enabled. The shipped callsign pack is reached through that proxy; its
@@ -19032,6 +19032,10 @@ components:
         chat_id:
           type: string
           description: Numeric chat ID or @channelname.
+        thread_id:
+          type: integer
+          minimum: 0
+          description: Topic of a group. 0 sends to the chat itself or its General topic; 1 (General) is stored as 0.
         language:
           type: string
           enum:
