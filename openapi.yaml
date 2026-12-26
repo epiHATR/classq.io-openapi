@@ -17385,6 +17385,87 @@ paths:
                 $ref: '#/components/schemas/Error'
       security:
       - apiToken: []
+    post:
+      tags:
+      - Third-party
+      summary: Create a question
+      description: 'Handler: `quiz.CreateTokenQuestion`. Needs `questions.create`, which cannot read, change or delete questions. Send the question as JSON, or a form with the JSON in `question` and the sound in `audio` (MP3, M4A or WAV, up to 10 MB). Either everything is saved or nothing. Set `slug` so that a repeated request does not create a second question (409). The question is in the question bank at once. With a category limit, every category must be one of the token.'
+      operationId: postApiV1Questions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenQuestionInput'
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - question
+              properties:
+                question:
+                  $ref: '#/components/schemas/TokenQuestionInput'
+                audio:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Created, with the correct answers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenQuestion'
+        '400':
+          description: Invalid question, unknown field, category not found, or not a supported audio format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The slug is already used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Audio file is too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The private storage for audio is not set up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
   /api/v1/questions/{questionID}:
     get:
       tags:
@@ -18972,6 +19053,7 @@ components:
         - exams.read
         - questions.read
         - categories.read
+        - questions.create
     APITokenFilters:
       type: object
       description: Limits what the permissions reach. Filters of a permission that the token does not have are dropped.
@@ -18998,7 +19080,7 @@ components:
           description: false means all categories, also those added later.
         category_ids:
           type: [array, 'null']
-          description: Needs at least one item with `limit_categories`. A question is included when at least one of its categories is.
+          description: Needs at least one item with `limit_categories`. A question is included when at least one of its categories is. With `questions.create`, new questions may only be in these.
           items:
             type: string
         correct_answers:
@@ -19077,6 +19159,84 @@ components:
           type: string
         size:
           type: integer
+    TokenQuestionInput:
+      type: object
+      additionalProperties: false
+      required:
+      - category_ids
+      - prompt
+      properties:
+        category_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        slug:
+          type: string
+          description: Your own code for the question, unique on the site.
+        prompt:
+          type: string
+          description: HTML. A cloze question marks its blanks with `{{1}}`, `{{2}}` and so on.
+        question_type:
+          type: string
+          default: mcq
+          enum:
+          - mcq
+          - fill_in
+          - cloze
+        answers:
+          type: array
+          description: Options of a multiple-choice question (at least two, one or more correct), or the accepted texts of a fill-in question.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - text
+            properties:
+              text:
+                type: string
+              is_correct:
+                type: boolean
+                default: false
+        blanks:
+          type: array
+          description: Only for cloze questions. Each blank has at least two options, one of them correct.
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              id:
+                type: string
+                description: Number of the blank in the prompt.
+              options:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - text
+                  properties:
+                    text:
+                      type: string
+                    is_correct:
+                      type: boolean
+                      default: false
+        explanation:
+          type: string
+        source:
+          type: string
+        levels:
+          type: array
+          items:
+            type: integer
+        access_modes:
+          type: array
+          description: Exams that may use the question. Without a value, both.
+          items:
+            type: string
+            enum:
+            - practice
+            - cert
     TokenQuestion:
       type: object
       properties:
