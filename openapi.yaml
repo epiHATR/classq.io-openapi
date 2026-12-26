@@ -17253,6 +17253,68 @@ paths:
                 $ref: '#/components/schemas/Error'
       security:
       - apiToken: []
+    post:
+      tags:
+      - Third-party
+      summary: Create an exam
+      description: 'Handler: `quiz.CreateTokenExam`. Needs `exams.create`, which cannot read, change or delete exams. The exam is a draft unless `published` is true, and uses the protection settings of the site. Only exam types of the token and, with a category limit, only questions in its categories. Wrong values are refused, not corrected.'
+      operationId: postApiV1Exams
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenExamInput'
+      responses:
+        '201':
+          description: Created, with all question ids
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TokenExam'
+                - type: object
+                  properties:
+                    published:
+                      type: boolean
+        '400':
+          description: Invalid exam, unknown field, exam type outside the token, or a question that cannot be used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, expired or revoked API token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The API token does not have this permission
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: An exam with this title already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited (300 per minute and token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - apiToken: []
   /api/v1/exams/{examID}:
     get:
       tags:
@@ -19054,13 +19116,14 @@ components:
         - questions.read
         - categories.read
         - questions.create
+        - exams.create
     APITokenFilters:
       type: object
       description: Limits what the permissions reach. Filters of a permission that the token does not have are dropped.
       properties:
         exam_types:
           type: [array, 'null']
-          description: Needs at least one item with `exams.read`.
+          description: Needs at least one item with `exams.read` or `exams.create`.
           items:
             type: string
             enum:
@@ -19080,7 +19143,7 @@ components:
           description: false means all categories, also those added later.
         category_ids:
           type: [array, 'null']
-          description: Needs at least one item with `limit_categories`. A question is included when at least one of its categories is. With `questions.create`, new questions may only be in these.
+          description: Needs at least one item with `limit_categories`. A question is included when at least one of its categories is. With `questions.create`, new questions may only be in these; with `exams.create`, new exams may only use questions of these.
           items:
             type: string
         correct_answers:
@@ -19102,6 +19165,64 @@ components:
           type: string
         group_number:
           type: integer
+    TokenExamInput:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - enrollment_type
+      - passing_type
+      - passing_score
+      properties:
+        title:
+          type: string
+          description: Must not be the title of another exam, so that a repeated request does not create a second one.
+        description:
+          type: string
+        enrollment_type:
+          type: string
+          enum:
+          - public
+          - certification
+        question_ids:
+          type: array
+          description: The questions in their order. Use this or `modules`.
+          items:
+            type: string
+        modules:
+          type: array
+          description: Named parts of the exam. Use this or `question_ids`.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            - question_ids
+            properties:
+              name:
+                type: string
+              question_ids:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+        time_limit_minutes:
+          type: integer
+          minimum: 0
+          default: 0
+          description: 0 means no limit.
+        passing_type:
+          type: string
+          enum:
+          - percent
+          - count
+        passing_score:
+          type: integer
+          minimum: 1
+          description: Percent (up to 100) or number of correct questions (up to all of them).
+        published:
+          type: boolean
+          default: false
     TokenExam:
       type: object
       properties:
