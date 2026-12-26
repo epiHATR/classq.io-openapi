@@ -3143,6 +3143,143 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-classq-rate-limit: 120/min per user and session
+  /api/me/sessions/{sessionID}/questions/{questionID}/audio:
+    get:
+      tags:
+      - Exam session
+      summary: Get the audio of a question
+      description: 'Handler: `quiz.GetMySessionAudio`. Only for the own attempt while it is running (not paused, within the time limit), or for its review when `reveal_exam_result` is on. With `block_audio_replay`, 403 after playback was reported once and in the review. There is no other address of the file.'
+      operationId: getApiMeSessionsBySessionIDQuestionsByQuestionIDAudio
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      - name: questionID
+        in: path
+        required: true
+        description: questionID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The audio file as plain bytes, not to be cached
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Already played, or no replay allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Session not found, or the question has no audio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The attempt is paused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-rate-limit: 120/min per user and session, shared by both audio routes
+  /api/me/sessions/{sessionID}/questions/{questionID}/audio/played:
+    post:
+      tags:
+      - Exam session
+      summary: Report that audio playback starts
+      description: 'Handler: `quiz.MarkMySessionAudioPlayed`. Called right before playback. With `block_audio_replay` the audio cannot be fetched again afterwards.'
+      operationId: postApiMeSessionsBySessionIDQuestionsByQuestionIDAudioPlayed
+      parameters:
+      - name: sessionID
+        in: path
+        required: true
+        description: sessionID path value.
+        schema:
+          type: string
+      - name: questionID
+        in: path
+        required: true
+        description: questionID path value.
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Recorded
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Already played, or no replay allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Session not found, or the question has no audio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The attempt is paused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-rate-limit: 120/min per user and session, shared by both audio routes
   /api/me/sessions/{sessionID}/capture-attempt:
     post:
       tags:
@@ -8586,7 +8723,7 @@ paths:
       - Content
       summary: Export questions to Word
       description: 'Handler: `quiz.ExportQuestionsDocx`. Requires `content.manage`, `setup_admin` in addition
-        to a valid JWT.'
+        to a valid JWT. Questions with audio are left out; the header `X-Skipped-Audio-Questions` has their number.'
       operationId: getApiContentQuestionsExportDocx
       parameters:
       - $ref: '#/components/parameters/page'
@@ -11636,6 +11773,118 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
+  /api/content/audio:
+    post:
+      tags:
+      - Media
+      summary: Upload the audio of a question
+      description: 'Handler: `quiz.UploadQuestionAudio`. Requires `content.manage` in addition to a valid JWT. MP3, M4A or WAV, up to 10 MB. Save the question with `audio_id` afterwards; a file that no question uses is deleted after a day.'
+      operationId: postApiContentAudio
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - audio
+              properties:
+                audio:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionAudio'
+        '400':
+          description: No file, or not a supported format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: File is too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The private bucket (`S3_PRIVATE_BUCKET`) is not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-classq-permission:
+      - content.manage
+  /api/content/audio/{audioID}:
+    get:
+      tags:
+      - Media
+      summary: Get question audio for a preview
+      description: 'Handler: `quiz.GetQuestionAudio`. Requires `content.manage` in addition to a valid JWT.'
+      operationId: getApiContentAudioByAudioID
+      parameters:
+      - name: audioID
+        in: path
+        required: true
+        description: audioID path value.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The audio file as plain bytes, not to be cached
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
           content:
             application/json:
               schema:
@@ -18195,6 +18444,9 @@ components:
           type: array
           items:
             type: string
+        audio_id:
+          type: string
+          description: ID from `POST /api/content/audio`. Leave it out to keep the current audio, send an empty string to remove it. Questions return it as `audio` (QuestionAudio).
         answers:
           type: array
           items:
@@ -18256,6 +18508,12 @@ components:
         capture_guard_enabled:
           type: boolean
           description: Block printing and count capture attempts; needs exam_protection_enabled
+        block_audio_replay:
+          type: boolean
+          description: Question audio plays once during the exam and not in the review; works without exam_protection_enabled
+        allow_audio_spectrum:
+          type: boolean
+          description: Offers playback of question audio with its spectrum (Morse can be read from it); off by default, works without exam_protection_enabled
         randomize_question_order:
           type: boolean
         randomize_answer_order:
@@ -18808,6 +19066,17 @@ components:
                 type: array
                 items:
                   type: string
+    QuestionAudio:
+      type: object
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
     TokenQuestion:
       type: object
       properties:
@@ -18848,6 +19117,9 @@ components:
           type: array
           items:
             type: string
+        has_audio:
+          type: boolean
+          description: The question is incomplete without its audio, which can be played only in an exam on the site.
         answers:
           type: array
           description: Empty for fill-in questions without the filter `correct_answers`, because their answers are the accepted texts.
@@ -19086,6 +19358,12 @@ components:
         capture_guard_enabled:
           type: boolean
           description: Block printing and count capture attempts; needs exam_protection_enabled
+        block_audio_replay:
+          type: boolean
+          description: Question audio plays once during the exam and not in the review; works without exam_protection_enabled
+        allow_audio_spectrum:
+          type: boolean
+          description: Offers playback of question audio with its spectrum (Morse can be read from it); off by default, works without exam_protection_enabled
         randomize_question_order:
           type: boolean
         randomize_answer_order:
